@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thám tử săn lỗi AI</title>
+<meta name="claude:search" content="Trò chơi lớp học cho Ngữ văn 8 với các bộ Hịch tướng sĩ, Nam quốc sơn hà, Trưởng giả học làm sang và chế độ trò chuyện với nhân vật: một trợ lí AI đưa ra các nhận định về văn bản, các đội giơ thẻ xanh, đỏ, vàng để quyết định nhận định đúng, sai hay cần kiểm chứng, rồi lật đáp án kèm bằng chứng trong văn bản. Có bảng điểm nhiều đội, đồng hồ đếm ngược và mục soạn câu hỏi riêng. Giống trò chơi đúng hay sai, kiểm chứng thông tin.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Be+Vietnam+Pro:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: vui, rõ, to như bảng lớp, cho HS dân tộc thiểu số lớp 8 nhìn từ cuối lớp
+   IDEA: bảng đen lớp học + bộ thẻ màu học sinh giơ lên (xanh / đỏ / vàng)
+   PICTURE: trợ lí AI có kính lúp nói trong bong bóng thoại cỡ lớn; ba thẻ màu
+   COLOUR and TYPE: nền bảng xanh đậm, thẻ xanh lá, đỏ, vàng; Baloo 2 + Be Vietnam Pro
+   LAYOUT: thanh điểm trên cùng, nhận định ở giữa, hàng thẻ của từng đội bên dưới */
+:root{color-scheme:light;--bg:#e9f7ff;--board:#ffffff;--ink:#12324a;--soft:#46657a;--g:#18a957;--r:#e5484d;--y:#f5b700;--paper:light-dark(#ffffff,#f3f6f8);--pink:#ff7aa8}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html{background:#e9f7ff}
+body{margin:0;background:linear-gradient(160deg,#dff3ff 0%,#fff8e1 55%,#ffe9f1 100%);color:var(--ink);font:17px/1.5 "Be Vietnam Pro",system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+h1,h2,h3,.big{font-family:"Baloo 2","Be Vietnam Pro",sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+button{font:inherit;cursor:pointer;border:0;border-radius:14px;min-height:44px}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(16px,3vw,36px) max(4vw,14px)}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(16px,3vw,40px);align-items:center}
+.hero h1{font-size:clamp(40px,6vw,64px);font-weight:800}
+.hero h1 span{display:block;font-size:.5em;color:#ff6a00;margin-top:6px}
+.lead{color:var(--soft);max-width:60ch;margin:14px 0 0}
+.robotbox{background:linear-gradient(160deg,#bfe9ff,#fff1c7);border-radius:28px;padding:18px;position:relative;box-shadow:0 10px 24px #12324a1f}
+.robotbox svg{width:100%;height:auto;display:block}
+.cards3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:20px}
+.cardx{border-radius:16px;padding:12px 12px 14px;color:#fff;font-weight:700;box-shadow:0 6px 0 #00000033}
+.cardx b{display:block;font-family:"Baloo 2";font-size:24px}
+.cardx small{font-weight:600;opacity:.95}
+.c-D{background:var(--g)}.c-S{background:var(--r)}.c-K{background:var(--y);color:#3a2a00}
+.setup{background:var(--paper);box-shadow:0 8px 24px #12324a1a;color:#13222c;border-radius:24px;padding:clamp(16px,3vw,28px);margin-top:clamp(18px,3vw,32px);display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:18px 28px}
+.setup label{font-weight:700;display:block;margin-bottom:6px}
+.setup input,.setup select,.setup textarea{width:100%;font:16px "Be Vietnam Pro";padding:10px 12px;border:2px solid #c9d6de;border-radius:12px;background:#fff;color:#13222c}
+.teams{display:grid;gap:8px}
+.go{background:var(--y);color:#2b1f00;font-family:"Baloo 2";font-weight:800;font-size:26px;padding:8px 28px;box-shadow:0 6px 0 #a87d00}
+.go:active{transform:translateY(3px);box-shadow:0 3px 0 #a87d00}
+.ghost{background:#e8eef2;color:#13222c;padding:8px 16px;font-weight:600}
+details.edit{grid-column:1/-1;border-top:2px dashed #d6e0e6;padding-top:14px}
+details.edit summary{font-weight:700;cursor:pointer;min-height:44px;display:flex;align-items:center}
+.edit textarea{min-height:220px;font-size:14px;line-height:1.45}
+.note{font-size:14px;color:#46606f}
+.sample{font-size:14px;color:var(--soft);margin-top:10px}
+@media(max-width:760px){.hero{grid-template-columns:1fr}}
+</style>
+<section id="vSetup" class="wrap">
+  <div class="hero">
+    <div>
+      <h1>Thám tử săn lỗi AI<span>Ngữ văn 8 – đọc hiểu văn bản</span></h1>
+      <p class="lead">Trợ lí AI trả lời rất nhanh, nhưng không phải lúc nào cũng đúng. Có hai cách chơi: <b>săn lỗi nhận định</b> (giơ thẻ xanh, đỏ, vàng) và <b>trò chuyện với nhân vật</b> (AI đóng vai nhân vật, các đội tìm câu trả lời nào AI tự thêm). Đội chỉ ra được bằng chứng trong văn bản được cộng thêm điểm.</p>
+      <div class="cards3">
+        <div class="cardx c-D"><b>Thẻ xanh</b><small>Đúng – dùng được</small></div>
+        <div class="cardx c-S"><b>Thẻ đỏ</b><small>Sai – sửa rồi mới dùng</small></div>
+        <div class="cardx c-K"><b>Thẻ vàng</b><small>Chưa có căn cứ – cần kiểm chứng</small></div>
+      </div>
+      <p class="sample">Có sẵn 5 bộ mẫu: Hịch tướng sĩ, Nam quốc sơn hà, Trưởng giả học làm sang (săn lỗi) và trò chuyện với Trần Quốc Toản, ông Giuốc-đanh. Nội dung do giáo viên soạn trước, cần đối chiếu với SGK trước khi dùng.</p>
+    </div>
+    <div class="robotbox" aria-hidden="true">
+      <svg viewBox="0 0 420 320">
+        <defs><linearGradient id="hd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9f6ff"/><stop offset="1" stop-color="#b9dcf0"/></linearGradient></defs>
+        <ellipse cx="160" cy="300" rx="120" ry="12" fill="#00000030"/>
+        <rect x="70" y="190" width="180" height="100" rx="30" fill="url(#hd)"/>
+        <rect x="120" y="215" width="80" height="44" rx="12" fill="#11405e"/>
+        <circle cx="140" cy="237" r="7" fill="#18a957"/><circle cx="160" cy="237" r="7" fill="#e5484d"/><circle cx="180" cy="237" r="7" fill="#f5b700"/>
+        <line x1="160" y1="40" x2="160" y2="70" stroke="#e9f6ff" stroke-width="8" stroke-linecap="round"/>
+        <circle cx="160" cy="34" r="12" fill="#ff7aa8"/>
+        <rect x="60" y="66" width="200" height="130" rx="44" fill="url(#hd)"/>
+        <rect x="84" y="92" width="152" height="74" rx="34" fill="#0d2c40"/>
+        <circle cx="128" cy="128" r="14" fill="#7fe0ff"/><circle cx="192" cy="128" r="14" fill="#7fe0ff"/>
+        <path d="M138 150 q22 14 44 0" stroke="#7fe0ff" stroke-width="6" fill="none" stroke-linecap="round"/>
+        <g transform="rotate(-25 330 200)"><rect x="318" y="210" width="22" height="80" rx="10" fill="#8a5a2b"/><circle cx="329" cy="180" r="44" fill="#ffffff55" stroke="#f5b700" stroke-width="12"/></g>
+        <path d="M262 150 q40 10 52 30" stroke="url(#hd)" stroke-width="18" fill="none" stroke-linecap="round"/>
+        <g><rect x="250" y="20" width="160" height="70" rx="20" fill="#fff"/><path d="M270 88 l-14 24 l34-24z" fill="#fff"/>
+        <text x="330" y="52" text-anchor="middle" font-family="Baloo 2,sans-serif" font-size="26" font-weight="800" fill="#11405e">Mình nói</text>
+        <text x="330" y="78" text-anchor="middle" font-family="Baloo 2,sans-serif" font-size="22" font-weight="800" fill="#e5484d">đúng không?</text></g>
+      </svg>
+    </div>
+  </div>
+
+  <form class="setup" id="fSetup">
+    <div style="grid-column:1/-1">
+      <label for="gSet">Chọn trò chơi</label>
+      <select id="gSet"></select>
+      <p class="note" id="gDesc"></p>
+    </div>
+    <div>
+      <label for="nTeams">Số đội chơi</label>
+      <select id="nTeams"><option>2</option><option>3</option><option selected>4</option></select>
+      <div class="teams" id="teamInputs" style="margin-top:12px"></div>
+    </div>
+    <div>
+      <label for="tSec">Thời gian cho mỗi câu</label>
+      <select id="tSec"><option value="20">20 giây</option><option value="30" selected>30 giây</option><option value="45">45 giây</option><option value="60">60 giây</option><option value="0">Không giới hạn</option></select>
+      <p class="note">Cách tính điểm: chọn đúng thẻ được <b>+10</b>; chỉ ra được bằng chứng trong văn bản được thêm <b>+5</b>.</p>
+      <p class="note">Mẹo: phím <b>Cách</b> để lật đáp án và sang nhận định tiếp theo.</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><button class="go" type="submit">Bắt đầu</button></div>
+    </div>
+    <details class="edit">
+      <summary>Sửa bộ câu hỏi đang chọn</summary>
+      <p class="note" id="fmt"></p>
+      <textarea id="qText" spellcheck="false"></textarea>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
+        <button class="ghost" type="button" id="bSave">Lưu bộ câu hỏi</button>
+        <button class="ghost" type="button" id="bReset">Khôi phục bộ mẫu</button>
+        <span class="note" id="saveMsg" role="status"></span>
+      </div>
+    </details>
+  </form>
+</section>
+
+<style>
+.top{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.prog{font-family:"Baloo 2";font-size:22px;font-weight:800}
+.score{display:flex;gap:8px;flex-wrap:wrap}
+.chip{background:var(--board);box-shadow:0 3px 10px #12324a1a;border-radius:999px;padding:6px 14px;font-weight:700;display:flex;gap:8px;align-items:center}
+.chip i{width:14px;height:14px;border-radius:50%;display:inline-block}
+.chip b{font-family:"Baloo 2";font-size:22px}
+.timer{width:74px;height:74px;position:relative;flex:none}
+.timer svg{width:100%;height:100%;transform:rotate(-90deg)}
+.timer span{position:absolute;inset:0;display:grid;place-items:center;font-family:"Baloo 2";font-size:28px;font-weight:800}
+.stage{display:grid;grid-template-columns:150px minmax(0,1fr);gap:18px;align-items:start;margin:20px 0}
+.bot{width:150px}
+.bubble{background:#fffbea;border:3px solid #f5b700;color:#13222c;border-radius:26px;padding:clamp(18px,3vw,30px);position:relative;box-shadow:0 8px 0 #00000030}
+.bubble::before{content:"";position:absolute;left:-18px;top:36px;border:12px solid transparent;border-right:18px solid #f5b700;border-left:0}
+.bubble .who{font-weight:700;color:#e5484d;font-size:15px}
+.talk{display:grid;gap:14px}
+.ask{justify-self:end;max-width:85%;background:#2f80ed;color:#fff;border-radius:22px 22px 6px 22px;padding:14px 20px;box-shadow:0 6px 0 #1b5cb833}
+.ask .who2{font-weight:700;font-size:14px;opacity:.9}.ask p{margin:4px 0 0;font-size:clamp(19px,2.4vw,26px);font-weight:600}
+.typing::after{content:"▍";animation:blink 1s steps(2) infinite;margin-left:2px;color:#e5484d}@keyframes blink{50%{opacity:0}}
+.trow.two{grid-template-columns:minmax(110px,180px) repeat(2,minmax(0,1fr)) minmax(90px,120px)}
+.pick.c-M{background:var(--g)}.pick.c-T{background:#ff9f1c;color:#3a2200}
+.pick:not(.on).c-M{background:#d6f5e2;color:#0b7a3b}.pick:not(.on).c-T{background:#ffe8c7;color:#8a4b00}
+.reveal.c-M{background:var(--g)}.reveal.c-T{background:#ff9f1c;color:#2b1700}
+@media(max-width:700px){.trow.two{grid-template-columns:repeat(2,minmax(0,1fr))}.trow.two .tname,.trow.two .ev,.trow.two .res{grid-column:1/-1}}
+.bubble p{font-family:"Baloo 2";font-weight:600;font-size:clamp(24px,3.4vw,40px);line-height:1.2;margin:6px 0 0}
+.rows{display:grid;gap:10px}
+.trow{box-shadow:0 4px 14px #12324a17;display:grid;grid-template-columns:minmax(110px,180px) repeat(3,minmax(0,1fr)) minmax(90px,120px);gap:8px;align-items:center;background:var(--board);border-radius:18px;padding:8px}
+.tname{font-weight:700;display:flex;gap:8px;align-items:center;padding-left:6px}
+.tname i{width:16px;height:16px;border-radius:50%;flex:none}
+.pick{color:#fff;font-weight:700;padding:6px;transition:opacity .15s,transform .15s}
+.pick.on{opacity:1;transform:translateY(-2px);box-shadow:0 5px 0 #0000004d,0 0 0 3px #fff}
+.pick.c-K{color:#3a2a00}
+.pick:not(.on).c-D{background:#d6f5e2;color:#0b7a3b}.pick:not(.on).c-S{background:#fde1e2;color:#b3242b}.pick:not(.on).c-K{background:#fff0c0;color:#7a5600}
+.pick.on{box-shadow:0 5px 0 #12324a40,0 0 0 3px #12324a}
+.ev{display:flex;align-items:center;gap:6px;justify-content:center;font-size:14px;font-weight:600;color:var(--soft)}
+.ev input{width:22px;height:22px}
+.res{font-family:"Baloo 2";font-weight:800;font-size:20px;text-align:center}
+.actions{display:flex;gap:12px;flex-wrap:wrap;justify-content:flex-end;margin-top:16px}
+.reveal{margin-top:18px;border-radius:24px;padding:clamp(16px,3vw,26px);color:#fff;display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:18px;animation:pop .35s ease}
+.reveal.c-K{color:#2b1f00}
+.reveal .big{font-size:clamp(30px,4vw,44px);font-weight:800}
+.reveal dl{margin:0;display:grid;gap:8px}
+.reveal dt{font-weight:700;font-size:14px;opacity:.9}
+.reveal dd{margin:0 0 4px;font-size:18px}
+@keyframes pop{from{transform:scale(.96);opacity:0}to{transform:none;opacity:1}}
+@media(max-width:700px){.stage{grid-template-columns:1fr}.bot{width:96px}.bubble::before{display:none}
+.trow{box-shadow:0 4px 14px #12324a17;grid-template-columns:repeat(3,minmax(0,1fr))}.tname{grid-column:1/-1}.ev,.res{grid-column:span 3}.reveal{grid-template-columns:1fr}}
+</style>
+<section id="vPlay" class="wrap hide">
+  <div class="top">
+    <div class="prog" id="prog">Nhận định 1/8</div>
+    <div class="score" id="score"></div>
+    <div class="timer" id="timerBox"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" stroke="#12324a22" stroke-width="5" fill="none"/><circle id="tArc" cx="20" cy="20" r="17" stroke="#f5b700" stroke-width="5" fill="none" stroke-linecap="round" stroke-dasharray="106.8" stroke-dashoffset="0"/></svg><span id="tNum">30</span></div>
+  </div>
+  <div class="stage">
+    <svg class="bot" viewBox="0 0 160 170" aria-hidden="true"><line x1="80" y1="14" x2="80" y2="34" stroke="#12324a" stroke-width="6" stroke-linecap="round"/><circle cx="80" cy="12" r="9" fill="#ff7aa8"/><rect x="14" y="32" width="132" height="96" rx="34" fill="#cdeeff" stroke="#12324a" stroke-width="3"/><rect x="30" y="50" width="100" height="56" rx="26" fill="#0d2c40"/><circle cx="60" cy="76" r="10" fill="#7fe0ff"/><circle cx="100" cy="76" r="10" fill="#7fe0ff"/><path d="M66 92 q14 10 28 0" stroke="#7fe0ff" stroke-width="5" fill="none" stroke-linecap="round"/><rect x="38" y="132" width="84" height="34" rx="14" fill="#ffd166" stroke="#12324a" stroke-width="3"/></svg>
+    <div class="talk"><div class="ask hide" id="ask"><div class="who2">Câu hỏi của nhóm</div><p id="askText"></p></div><div class="bubble"><div class="who" id="who">Trợ lí AI trả lời:</div><p id="stmt"></p></div></div>
+  </div>
+  <div class="rows" id="rows"></div>
+  <div class="actions">
+    <button class="ghost" id="bQuit" type="button">Về màn hình đầu</button>
+    <button class="go" id="bMain" type="button">Lật đáp án</button>
+  </div>
+  <div id="reveal"></div>
+</section>
+
+<style>
+.podium{display:grid;gap:12px;margin:22px 0}
+.prow{box-shadow:0 4px 14px #12324a17;display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:14px;align-items:center;background:var(--board);border-radius:18px;padding:10px 16px}
+.prow .rk{font-family:"Baloo 2";font-size:34px;font-weight:800;color:var(--y);text-align:center}
+.bar{height:16px;border-radius:9px;background:#e1edf5;margin-top:6px;overflow:hidden}.bar i{display:block;height:100%;border-radius:9px}
+.prow b{font-family:"Baloo 2";font-size:30px}
+.steps{background:var(--paper);box-shadow:0 6px 18px #12324a1a;color:#13222c;border-radius:24px;padding:clamp(16px,3vw,28px)}
+.steps ol{margin:10px 0 0;padding-left:1.3em;display:grid;gap:8px;font-size:18px}
+</style>
+<section id="vEnd" class="wrap hide">
+  <h2 style="font-size:clamp(34px,5vw,52px)">Kết quả cuộc điều tra</h2>
+  <div class="podium" id="podium"></div>
+  <div class="steps">
+    <h3 style="font-size:28px">Bốn bước kiểm tra một câu trả lời của AI</h3>
+    <ol>
+      <li>Đọc kĩ câu trả lời, gạch chân thông tin chính: tên người, thời gian, thể loại, chi tiết.</li>
+      <li>Tìm nguồn đối chiếu: văn bản trong sách giáo khoa, phần tri thức ngữ văn, chú thích; hỏi thầy cô.</li>
+      <li>So sánh từng thông tin với nguồn đã tìm.</li>
+      <li>Tự quyết định: dùng được, sửa rồi mới dùng, hoặc không dùng. Người quyết định là em, không phải AI.</li>
+    </ol>
+    <p class="note" style="margin-top:12px">Các nhận định trong trò chơi do giáo viên soạn và kiểm tra trước để học sinh luyện tập; học sinh không cần thao tác trực tiếp với công cụ AI.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><button class="go" id="bAgain" type="button">Chơi lại</button><button class="ghost" id="bHome" type="button">Về màn hình đầu</button></div>
+  </div>
+</section>
+
+<script>
+{
+const SETS=[
+{id:'hich',mode:'judge',name:'Săn lỗi nhận định: Hịch tướng sĩ (tiết 26-28)',text:`S | Hịch tướng sĩ được Trần Quốc Tuấn viết bằng chữ Nôm để quân sĩ dễ đọc, dễ nhớ. | Bài hịch được viết bằng chữ Hán; chúng ta đang học qua bản dịch tiếng Việt. | Phần giới thiệu tác phẩm và chú thích dưới văn bản trong sách giáo khoa. | Sai dữ kiện
+D | Hịch là thể văn nghị luận thời xưa, thường dùng để kêu gọi, cổ vũ, thuyết phục mọi người cùng hành động. | AI nói đúng: đây là đặc điểm của thể hịch. | Phần Tri thức ngữ văn của Bài 3 “Lời sông núi”. |
+S | Bài hịch được viết sau khi quân dân nhà Trần đã đánh thắng quân Mông – Nguyên, nhằm mừng chiến thắng. | Bài hịch ra đời trước cuộc kháng chiến chống Mông – Nguyên lần thứ hai (1285), để khích lệ tướng sĩ chuẩn bị chiến đấu. | Phần giới thiệu hoàn cảnh ra đời của văn bản. | Nhầm thời gian
+D | Mở đầu bài hịch, tác giả nêu gương những trung thần, nghĩa sĩ trong sử sách sẵn sàng hi sinh vì chủ, vì nước. | AI nói đúng: những tấm gương ấy khơi dậy lòng trung nghĩa của tướng sĩ. | Đoạn mở đầu của bài hịch. |
+S | Tác giả khuyên tướng sĩ nên chọi gà, đánh bạc, săn bắn cho tinh thần thoải mái trước trận đánh. | Ngược lại: tác giả phê phán những thú vui hưởng lạc ấy và chỉ rõ hậu quả nếu giặc tràn đến. | Đoạn tác giả phê phán lối sống của tướng sĩ. | Hiểu ngược ý văn bản
+K | Trần Quốc Tuấn đã đọc bài hịch trước 20 vạn quân ở bến Bình Than, cả đoàn quân đồng thanh hô vang. | Sách giáo khoa không nói đến chi tiết này. AI có thể tự “thêm thắt” cho hấp dẫn; muốn dùng phải tra nguồn lịch sử tin cậy hoặc hỏi thầy cô. | Không tìm thấy trong văn bản và phần giới thiệu. | Bịa đặt chi tiết
+D | Tác giả xưng “ta”, gọi tướng sĩ là “các ngươi”; giọng văn khi thì thống thiết, khi thì nghiêm khắc. | AI nói đúng: cách xưng hô và giọng điệu ấy vừa gần gũi vừa nghiêm khắc. | Đoạn tác giả bày tỏ nỗi lòng và đoạn phê phán tướng sĩ. |
+S | Cuối bài, tác giả kêu gọi tướng sĩ chăm học theo cuốn “Binh thư yếu lược” do vua Trần Nhân Tông soạn. | Lời kêu gọi học “Binh thư yếu lược” là đúng, nhưng cuốn sách do chính Trần Quốc Tuấn soạn. | Đoạn cuối bài hịch. | Nhầm tác giả`},
+{id:'nqsh',mode:'judge',name:'Săn lỗi nhận định: Nam quốc sơn hà (tiết 38)',text:`S | Nam quốc sơn hà là bài thơ lục bát được viết bằng chữ Nôm. | Bài thơ viết bằng chữ Hán, theo thể thất ngôn tứ tuyệt (4 câu, mỗi câu 7 chữ). | Phần giới thiệu văn bản và phần phiên âm chữ Hán trong SGK. | Nhầm thể thơ, chữ viết
+D | Hai câu đầu khẳng định sông núi nước Nam do vua Nam ở, điều đó đã được định rõ ở sách trời. | AI nói đúng: đây là lời khẳng định chủ quyền lãnh thổ của dân tộc. | Câu 1 và câu 2 (phiên âm và dịch nghĩa). |
+S | Bài thơ gồm 8 câu, mỗi câu 7 chữ. | Bài thơ chỉ có 4 câu, mỗi câu 7 chữ (thất ngôn tứ tuyệt). | Phần phiên âm bài thơ. | Sai dữ kiện
+S | Câu cuối bài thơ bày tỏ mong muốn hai nước giảng hòa, cùng sống hữu nghị. | Ngược lại: câu cuối cảnh báo kẻ thù xâm phạm sẽ chuốc lấy thất bại. | Câu 3 và câu 4. | Hiểu ngược ý văn bản
+D | Bài thơ thường được xem là bản tuyên ngôn độc lập đầu tiên của dân tộc. | AI nói đúng: bài thơ khẳng định chủ quyền và ý chí bảo vệ độc lập. | Phần giới thiệu và phần tìm hiểu ý nghĩa văn bản. |
+K | Lý Thường Kiệt đã tự tay khắc bài thơ lên bia đá, dựng ở bờ sông Như Nguyệt. | SGK không nói đến chi tiết này; đây là chi tiết AI tự thêm. Muốn dùng phải tra nguồn lịch sử tin cậy. | Không tìm thấy trong văn bản và phần giới thiệu. | Bịa đặt chi tiết
+D | Giọng thơ đanh thép, hùng hồn, thể hiện niềm tự hào và ý chí quyết tâm bảo vệ độc lập. | AI nói đúng. | Toàn bài, nhất là câu 3 và câu 4. |
+S | Nhờ bài thơ, quân giặc rút về nước ngay hôm sau mà không có trận đánh nào. | Bài thơ cổ vũ tinh thần chiến đấu; AI đã phóng đại, nói sai sự thật lịch sử. | Phần giới thiệu hoàn cảnh ra đời. | Phóng đại, sai sự thật`},
+{id:'tgia',mode:'judge',name:'Săn lỗi nhận định: Trưởng giả học làm sang (tiết 56-58)',text:`S | Trưởng giả học làm sang là một vở bi kịch của nhà văn Mô-li-e. | Đây là vở hài kịch; tiếng cười là đặc điểm nổi bật của văn bản. | Phần Tri thức ngữ văn của Bài 5 “Những câu chuyện hài”. | Nhầm thể loại
+D | Ông Giuốc-đanh là một người tư sản giàu có nhưng muốn học đòi làm sang như giới quý tộc. | AI nói đúng: sự học đòi ấy là nguồn gốc của tiếng cười. | Phần giới thiệu văn bản và lời thoại của nhân vật. |
+D | Bác phó may nói người quý phái đều mặc áo hoa ngược nên ông Giuốc-đanh tin ngay. | AI nói đúng: chi tiết cho thấy sự ngờ nghệch, học đòi của nhân vật. | Đoạn ông Giuốc-đanh thắc mắc về bộ lễ phục hoa ngược. |
+S | Ông Giuốc-đanh tức giận đuổi thợ phụ ra ngoài vì họ gọi ông là “đức ông”. | Ngược lại: ông rất thích được tâng bốc và thưởng tiền cho thợ phụ mỗi lần được gọi sang hơn. | Đoạn thợ phụ gọi “ông lớn”, “cụ lớn”, “đức ông”. | Hiểu ngược ý văn bản
+S | Mô-li-e là nhà văn nước Anh sống ở thế kỉ XIX. | Mô-li-e là nhà soạn kịch nổi tiếng của nước Pháp thế kỉ XVII. | Phần giới thiệu tác giả trong SGK. | Sai dữ kiện
+K | Sau khi mặc bộ lễ phục, ông Giuốc-đanh được mời vào cung dự yến tiệc và được nhà vua khen ngợi. | Đoạn trích không có sự việc này; AI tự thêm cho câu chuyện dài hơn. | Không tìm thấy trong đoạn trích. | Bịa đặt chi tiết
+D | Tiếng cười trong đoạn trích phê phán thói học đòi, háo danh, thích được tâng bốc. | AI nói đúng. | Toàn bộ đoạn trích, nhất là cảnh thợ phụ mặc áo cho ông Giuốc-đanh. |`},
+{id:'toan',mode:'chat',who:'Trần Quốc Toản',name:'Trò chuyện với nhân vật (Phụ lục 7): Trần Quốc Toản – Lá cờ thêu sáu chữ vàng (tiết 3)',text:`M | Vì sao bạn bóp nát quả cam vua ban? | Ta uất ức vì bị coi là trẻ con, không được bàn việc nước. Mải nghĩ đến nỗi căm giận quân giặc nên ta bóp nát quả cam lúc nào không biết. | Câu trả lời khớp với truyện. | Đoạn Trần Quốc Toản ở bến Bình Than.
+M | Sáu chữ trên lá cờ của bạn là gì? | “Phá cường địch, báo hoàng ân”: phá giặc mạnh, đền ơn vua. | Khớp với truyện; đây là chi tiết đặt tên cho tác phẩm. | Đoạn Trần Quốc Toản cho thêu lá cờ.
+M | Bạn bao nhiêu tuổi khi đi đánh giặc? | Ta mới mười sáu tuổi. Tuổi còn nhỏ nhưng chí ta không nhỏ. | Khớp với truyện. | Đoạn giới thiệu nhân vật Trần Quốc Toản.
+T | Mẹ bạn có cho bạn đi đánh giặc không? | Mẹ ta khóc rất nhiều, dặn ta mang theo chiếc khăn mẹ dệt để giữ bình an. | Truyện không có chi tiết người mẹ và chiếc khăn; AI tự thêm cho cảm động. | Không tìm thấy trong đoạn trích.
+M | Đội quân của bạn gồm những ai? | Ta cùng gia nô, thân thuộc lập thành một đội quân nhỏ, quyết theo lá cờ ra trận. | Khớp với truyện. | Đoạn Trần Quốc Toản về nhà chiêu tập quân.
+M | Bạn có sợ quân giặc không? | Ta không sợ! Ta chỉ mong được góp sức đánh đuổi quân giặc cứu nước. | Hợp với tính cách, lí tưởng của nhân vật trong truyện. | Lời nói, hành động của Trần Quốc Toản trong đoạn trích.
+T | Sau trận đánh, vua thưởng cho bạn những gì? | Vua ban cho ta một thanh gươm vàng và một trăm lạng bạc. | Đoạn trích không kể chi tiết này; AI bịa ra phần thưởng. | Không tìm thấy trong đoạn trích.`},
+{id:'giuoc',mode:'chat',who:'ông Giuốc-đanh',name:'Trò chuyện với nhân vật (Phụ lục 7): ông Giuốc-đanh – Trưởng giả học làm sang (tiết 58)',text:`M | Vì sao ông mặc bộ áo có hoa ngược? | Bác phó may bảo người sang trọng đều mặc hoa ngược đầu như thế, ta tin ngay! | Khớp với đoạn trích. | Đoạn ông Giuốc-đanh hỏi về bộ lễ phục.
+M | Thợ phụ gọi ông là gì mà ông vui thế? | Họ gọi ta là “ông lớn”, “cụ lớn”, rồi “đức ông”. Mỗi lần được gọi sang hơn, ta lại thưởng thêm tiền! | Khớp với đoạn trích. | Đoạn thợ phụ mặc áo cho ông Giuốc-đanh.
+M | Ông có biết mình bị bác phó may lừa không? | Ta chẳng để ý, chỉ thấy mình được khen là sang trọng! | Hợp với nội dung đoạn trích: ông bị phó may, thợ phụ lợi dụng mà không biết. | Đoạn ông Giuốc-đanh nói chuyện với phó may.
+M | Vì sao ông muốn học làm sang? | Ta giàu có rồi, giờ ta muốn được người ta coi là quý tộc! | Khớp với tính cách nhân vật được giới thiệu trong văn bản. | Phần giới thiệu văn bản.
+T | Sau đó ông có đi dự yến tiệc ở cung vua không? | Có chứ! Ta mặc bộ áo ấy vào cung và được nhà vua khen ngợi hết lời. | Đoạn trích không có sự việc này; AI tự thêm. | Không tìm thấy trong đoạn trích.
+T | Bác phó may có xin lỗi ông vì may hoa ngược không? | Có, bác ấy quỳ xuống xin lỗi và may lại cho ta bộ áo mới. | Không có trong đoạn trích; trái lại, phó may còn thuyết phục được ông. | Đoạn ông Giuốc-đanh thắc mắc về hoa ngược.`}];
+const COL=['#ff7aa8','#4cc3ff','#f5b700','#7ed957'],NAMES=['Đội Núi','Đội Suối','Đội Lúa','Đội Rừng'];
+const LBL={D:['Thẻ xanh','Đúng – dùng được'],S:['Thẻ đỏ','Sai – sửa rồi mới dùng'],K:['Thẻ vàng','Chưa có căn cứ – cần kiểm chứng'],M:['Khớp văn bản','Câu trả lời đúng với văn bản'],T:['AI tự thêm','Chi tiết không có trong văn bản']};
+const FMT={judge:'Mỗi dòng một nhận định, các phần cách nhau bằng dấu <b>|</b>: <b>Đáp án</b> (D = đúng, S = sai, K = cần kiểm chứng) | Nhận định của AI | Giải thích | Bằng chứng trong văn bản | Lỗi của AI (để trống nếu AI nói đúng).',
+chat:'Mỗi dòng một lượt hỏi đáp, các phần cách nhau bằng dấu <b>|</b>: <b>Đáp án</b> (M = khớp văn bản, T = AI tự thêm) | Câu hỏi của nhóm | Câu trả lời của nhân vật AI | Giải thích | Bằng chứng trong văn bản.'};
+const DESC={judge:'Trợ lí AI đưa ra nhận định về văn bản; các đội giơ thẻ xanh (đúng), đỏ (sai), vàng (cần kiểm chứng).',chat:'AI đóng vai nhân vật trả lời câu hỏi của các nhóm; các đội quyết định câu trả lời “khớp văn bản” hay “AI tự thêm”.'};
+const KEY='tham-tu-ai-v2-';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let set=SETS[0],qs=[],teams=[],i=0,picks=[],evid=[],shown=false,secs=30,left=0,tick=null,typer=null;
+const opts=()=>set.mode==='chat'?['M','T']:['D','S','K'];
+function parse(t,mode){return t.split('\n').map(l=>l.split('|').map(x=>x.trim())).filter(p=>p.length>=2&&p[1]&&(mode==='chat'?/^[MT]$/i.test(p[0]):/^[DSK]$/i.test(p[0])))
+ .map(p=>mode==='chat'?{a:p[0].toUpperCase(),q:p[1],s:p[2]||'',why:p[3]||'',ev:p[4]||'',err:''}:{a:p[0].toUpperCase(),s:p[1],why:p[2]||'',ev:p[3]||'',err:p[4]||''})}
+function stored(id){try{return localStorage.getItem(KEY+id)}catch(e){return null}}
+$('gSet').innerHTML=SETS.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');
+function pickSet(){set=SETS.find(x=>x.id===$('gSet').value)||SETS[0];$('qText').value=stored(set.id)||set.text;$('fmt').innerHTML=FMT[set.mode];$('gDesc').textContent=DESC[set.mode];$('saveMsg').textContent=''}
+$('gSet').addEventListener('change',pickSet);pickSet();
+function teamInputs(){const n=+$('nTeams').value,old=[...document.querySelectorAll('#teamInputs input')].map(x=>x.value);
+$('teamInputs').innerHTML=Array.from({length:n},(_,k)=>`<input aria-label="Tên đội ${k+1}" value="${esc(old[k]||NAMES[k])}" style="border-left:10px solid ${COL[k]}">`).join('')}
+teamInputs();$('nTeams').addEventListener('change',teamInputs);
+$('bSave').addEventListener('click',()=>{const n=parse($('qText').value,set.mode).length;if(!n){$('saveMsg').textContent='Chưa đọc được câu nào, thầy cô kiểm tra lại định dạng.';return}
+try{localStorage.setItem(KEY+set.id,$('qText').value);$('saveMsg').textContent=`Đã lưu ${n} câu trên máy này.`}catch(e){$('saveMsg').textContent=`Đọc được ${n} câu (trình duyệt không cho lưu lâu dài).`}});
+$('bReset').addEventListener('click',()=>{$('qText').value=set.text;try{localStorage.removeItem(KEY+set.id)}catch(e){}$('saveMsg').textContent='Đã khôi phục bộ mẫu.'});
+function show(v){for(const id of['vSetup','vPlay','vEnd'])$(id).classList.toggle('hide',id!==v);window.scrollTo(0,0)}
+$('fSetup').addEventListener('submit',e=>{e.preventDefault();qs=parse($('qText').value,set.mode);if(!qs.length)qs=parse(set.text,set.mode);
+teams=[...document.querySelectorAll('#teamInputs input')].map((x,k)=>({n:x.value.trim()||NAMES[k],c:COL[k],p:0}));secs=+$('tSec').value;i=0;show('vPlay');round()});
+function scoreboard(){$('score').innerHTML=teams.map(t=>`<span class="chip"><i style="background:${t.c}"></i>${esc(t.n)} <b>${t.p}</b></span>`).join('')}
+function type(text){clearInterval(typer);const el=$('stmt');el.textContent='';el.classList.add('typing');let k=0;
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches){el.textContent=text;el.classList.remove('typing');return}
+ typer=setInterval(()=>{k+=2;el.textContent=text.slice(0,k);if(k>=text.length){clearInterval(typer);el.classList.remove('typing')}},28)}
+function round(){shown=false;picks=teams.map(()=>null);evid=teams.map(()=>false);$('reveal').innerHTML='';$('bMain').textContent='Lật đáp án';
+const q=qs[i],chat=set.mode==='chat';$('prog').textContent=`${chat?'Lượt hỏi':'Nhận định'} ${i+1}/${qs.length}`;
+$('ask').classList.toggle('hide',!chat);$('askText').textContent=q.q||'';$('who').textContent=chat?`AI đóng vai ${set.who} trả lời:`:'Trợ lí AI trả lời:';
+if(chat)type(q.s);else{clearInterval(typer);$('stmt').classList.remove('typing');$('stmt').textContent=q.s}
+scoreboard();rows();timer()}
+function rows(){const q=qs[i],o=opts();$('rows').innerHTML=teams.map((t,k)=>`<div class="trow${o.length===2?' two':''}"><div class="tname"><i style="background:${t.c}"></i>${esc(t.n)}</div>`+
+o.map(a=>`<button type="button" class="pick c-${a}${picks[k]===a?' on':''}" data-k="${k}" data-a="${a}" ${shown?'disabled':''} aria-pressed="${picks[k]===a}">${LBL[a][0]}</button>`).join('')+
+(shown?`<div class="res">${picks[k]===q.a?'+10':(picks[k]?'0':'–')}${evid[k]?' +5':''}</div>`:`<label class="ev"><input type="checkbox" data-e="${k}" ${evid[k]?'checked':''}>Có bằng chứng</label>`)+`</div>`).join('')}
+$('rows').addEventListener('click',e=>{const b=e.target.closest('.pick');if(!b||shown)return;const k=+b.dataset.k;picks[k]=picks[k]===b.dataset.a?null:b.dataset.a;rows()});
+$('rows').addEventListener('change',e=>{const c=e.target.closest('[data-e]');if(c)evid[+c.dataset.e]=c.checked});
+function timer(){clearInterval(tick);$('timerBox').classList.toggle('hide',!secs);if(!secs)return;left=secs;paint();tick=setInterval(()=>{left--;paint();if(left<=0)clearInterval(tick)},1000)}
+function paint(){$('tNum').textContent=left;$('tArc').style.strokeDashoffset=106.8*(1-left/secs);$('tArc').style.stroke=left<=5?'#e5484d':'#f5b700'}
+function reveal(){clearInterval(tick);clearInterval(typer);const q=qs[i];$('stmt').textContent=q.s;$('stmt').classList.remove('typing');shown=true;
+teams.forEach((t,k)=>{if(picks[k]===q.a)t.p+=10;if(evid[k])t.p+=5});const chat=set.mode==='chat';
+$('reveal').innerHTML=`<div class="reveal c-${q.a}"><div><div class="big">${LBL[q.a][0]}</div><div style="font-weight:700;font-size:20px">${LBL[q.a][1]}</div></div><dl>`+
+(q.why?`<dt>Giải thích</dt><dd>${esc(q.why)}</dd>`:'')+(q.ev?`<dt>Bằng chứng trong văn bản</dt><dd>${esc(q.ev)}</dd>`:'')+
+(chat?'':(q.err?`<dt>Lỗi của AI</dt><dd>${esc(q.err)}</dd>`:`<dt>Lỗi của AI</dt><dd>Không có – lần này AI nói đúng, nhưng vẫn cần đối chiếu.</dd>`))+`</dl></div>`;
+$('bMain').textContent=i<qs.length-1?(chat?'Lượt hỏi tiếp theo':'Nhận định tiếp theo'):'Xem kết quả';scoreboard();rows()}
+function main(){if(!shown)reveal();else if(i<qs.length-1){i++;round()}else end()}
+$('bMain').addEventListener('click',main);
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&!$('vPlay').classList.contains('hide')&&!/INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName)){e.preventDefault();main()}});
+function end(){clearInterval(tick);clearInterval(typer);const max=Math.max(1,...teams.map(t=>t.p));const sorted=[...teams].sort((a,b)=>b.p-a.p);
+$('podium').innerHTML=sorted.map((t,k)=>`<div class="prow"><div class="rk">${k&&t.p===sorted[k-1].p?'=':k+1}</div><div><div style="font-weight:700;font-size:20px">${esc(t.n)}</div><div class="bar"><i style="width:${t.p/max*100}%;background:${t.c}"></i></div></div><b>${t.p}</b></div>`).join('');show('vEnd')}
+const home=()=>{clearInterval(tick);clearInterval(typer);show('vSetup')};
+$('bQuit').addEventListener('click',home);$('bHome').addEventListener('click',home);
+$('bAgain').addEventListener('click',()=>{teams.forEach(t=>t.p=0);i=0;show('vPlay');round()});
+
+}
+</script>
+</body>
+</html>
